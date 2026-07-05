@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SUBMARINE - 潜水艦作戦</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #010914; }
+  body { font-family: "Yu Gothic UI", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif; user-select: none; }
+  #canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ===== FF7 style menu box ===== */
+  .ff7box {
+    background: linear-gradient(160deg, #1a2fae 0%, #0e1a72 45%, #060d3f 100%);
+    border: 3px solid;
+    border-color: #e8e8e8 #6a6a6a #4a4a4a #b8b8b8;
+    border-radius: 7px;
+    box-shadow: 0 0 0 2px #101010, 0 4px 18px rgba(0,0,0,.6), inset 0 0 22px rgba(0,0,0,.35);
+    color: #fff;
+    text-shadow: 2px 2px 0 rgba(0,0,0,.75);
+  }
+  .ff7btn {
+    pointer-events: auto; cursor: pointer;
+    font-family: inherit; font-size: 19px; font-weight: bold; letter-spacing: 5px;
+    color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,.8);
+    padding: 11px 48px;
+    background: linear-gradient(160deg, #2440d6 0%, #101e8a 50%, #081048 100%);
+    border: 3px solid; border-color: #f0f0f0 #707070 #505050 #c0c0c0; border-radius: 7px;
+    box-shadow: 0 0 0 2px #101010, 0 4px 14px rgba(0,0,0,.7);
+    transition: transform .08s, filter .15s, box-shadow .15s;
+  }
+  .ff7btn:hover, .ff7btn.focused { filter: brightness(1.4); box-shadow: 0 0 0 2px #101010, 0 0 18px rgba(120,200,255,.9); }
+  .ff7btn:active { transform: scale(.96); }
+  .ff7btn.small { font-size: 15px; padding: 8px 28px; letter-spacing: 3px; }
+
+  /* ===== HUD ===== */
+  #hud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s; }
+  #hud.on { opacity: 1; }
+  #status { position: absolute; top: 14px; left: 14px; padding: 10px 16px 12px; min-width: 230px; font-size: 15px; }
+  #status .row { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin: 3px 0; }
+  #status .lbl { color: #9fd8ff; font-weight: bold; letter-spacing: 2px; font-size: 13px; }
+  #status .val { font-weight: bold; font-variant-numeric: tabular-nums; }
+  .bar { width: 130px; height: 11px; background: #04081f; border: 1px solid #86a6c8; border-radius: 3px; overflow: hidden; }
+  .bar > div { height: 100%; width: 100%; transition: width .18s; }
+  #hpFill { background: linear-gradient(180deg, #7dffb0, #17c85a 60%, #0a8f3c); }
+  #hpFill.warn { background: linear-gradient(180deg, #ffe37d, #e0a417); }
+  #hpFill.danger { background: linear-gradient(180deg, #ff8d7d, #e02f17); }
+  #timerBox { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 6px 26px 9px; text-align: center; }
+  #timerBox .lbl { color: #9fd8ff; font-size: 12px; font-weight: bold; letter-spacing: 4px; }
+  #timer { font-size: 30px; font-weight: bold; font-variant-numeric: tabular-nums; letter-spacing: 3px; line-height: 1.05; }
+  #timer.danger { color: #ff5a4a; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  #enemyBox { position: absolute; top: 14px; right: 210px; padding: 8px 18px 10px; font-size: 14px; text-align: center; }
+  #enemyBox .lbl { color: #9fd8ff; font-size: 12px; font-weight: bold; letter-spacing: 3px; }
+  #enemyBox .val { font-size: 19px; font-weight: bold; }
+  #flagStatus { color: #ff8577; font-weight: bold; font-size: 12px; letter-spacing: 1px; }
+  #sonarBox { position: absolute; top: 14px; right: 14px; padding: 7px; }
+  #sonar { display: block; border-radius: 50%; }
+  #msg {
+    position: absolute; bottom: 130px; left: 50%; transform: translateX(-50%);
+    font-size: 24px; font-weight: bold; color: #ffe9a0; text-shadow: 2px 2px 0 #000, 0 0 18px rgba(255,180,0,.5);
+    opacity: 0; transition: opacity .3s; white-space: nowrap; letter-spacing: 2px;
+  }
+  #stageToast {
+    position: absolute; top: 26%; left: 50%; transform: translateX(-50%);
+    text-align: center; opacity: 0; transition: opacity .8s; pointer-events: none;
+  }
+  #stageToast .t1 { font-size: 14px; color: #9fd8ff; letter-spacing: 8px; text-shadow: 2px 2px 0 #000; }
+  #stageToast .t2 { font-size: 40px; font-weight: bold; color: #eaf6ff; letter-spacing: 12px; text-shadow: 0 0 24px rgba(90,180,255,.8), 3px 3px 0 #000; }
+  #hint { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); padding: 6px 22px 8px; font-size: 12.5px; letter-spacing: 1px; color: #cfe6ff; white-space: nowrap; }
+  #hint b { color: #ffe9a0; }
+  #cross { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; opacity: .95; }
+  #lock { position: absolute; width: 70px; height: 70px; margin: -35px 0 0 -35px; display: none; }
+  #lock .c { position: absolute; width: 16px; height: 16px; border: 3px solid #ff4633; filter: drop-shadow(0 0 4px rgba(255,60,30,.9)); }
+  #lock .c1 { top: 0; left: 0; border-right: none; border-bottom: none; }
+  #lock .c2 { top: 0; right: 0; border-left: none; border-bottom: none; }
+  #lock .c3 { bottom: 0; left: 0; border-right: none; border-top: none; }
+  #lock .c4 { bottom: 0; right: 0; border-left: none; border-top: none; }
+  #lock .tag { position: absolute; top: -22px; left: 50%; transform: translateX(-50%); color: #ff6a58; font-size: 12px; font-weight: bold; letter-spacing: 2px; text-shadow: 1px 1px 0 #000; white-space: nowrap; }
+  #dmg { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(255,30,10,0) 40%, rgba(255,30,10,.55) 100%); opacity: 0; }
+  #vig { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(0,8,25,.4) 100%); pointer-events: none; }
+  #fps { position: absolute; bottom: 10px; right: 12px; font-size: 11px; color: rgba(160,210,255,.75); font-variant-numeric: tabular-nums; text-shadow: 1px 1px 0 #000; text-align: right; line-height: 1.5; }
+
+  /* ===== screens ===== */
+  .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: rgba(1,6,18,.45); visibility: visible; transition: opacity .45s, visibility .45s; overflow-y: auto; padding: 30px 0; }
+  /* visibility:hidden で子要素の pointer-events:auto ごと無効化する (透明ボタンのクリック横取り防止) */
+  .screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  .title-main { font-size: 58px; font-weight: bold; color: #eaf6ff; letter-spacing: 14px; text-shadow: 0 0 24px rgba(90,180,255,.8), 3px 3px 0 #000; }
+  .title-sub { font-size: 16px; color: #9fd8ff; letter-spacing: 10px; margin-top: -14px; text-shadow: 2px 2px 0 #000; }
+  .menu-col { display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  .panel { padding: 22px 40px 26px; text-align: center; max-width: 680px; }
+  .panel h2 { font-size: 20px; color: #ffe9a0; letter-spacing: 3px; margin-bottom: 12px; }
+  .panel p { font-size: 14.5px; line-height: 2; color: #dcecff; }
+  .panel p b { color: #ffe9a0; }
+  #padStatus { font-size: 12px; color: #8dffb8; letter-spacing: 2px; text-shadow: 1px 1px 0 #000; min-height: 18px; }
+
+  /* stage select */
+  #stageCards { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; }
+  .stageCard {
+    width: 250px; padding: 18px 20px 16px; cursor: pointer; text-align: left;
+    transition: transform .12s, filter .15s, box-shadow .15s;
+  }
+  .stageCard:hover, .stageCard.focused { filter: brightness(1.35); transform: translateY(-4px); box-shadow: 0 0 0 2px #101010, 0 0 22px rgba(120,200,255,.8); }
+  .stageCard .sc-diff { font-size: 12px; letter-spacing: 3px; color: #9fd8ff; }
+  .stageCard .sc-stars { color: #ffe27a; letter-spacing: 2px; }
+  .stageCard .sc-name { font-size: 21px; font-weight: bold; letter-spacing: 2px; margin: 6px 0; }
+  .stageCard .sc-desc { font-size: 12px; line-height: 1.7; color: #cfe0f5; min-height: 62px; }
+  .stageCard .sc-rec { margin-top: 8px; font-size: 12px; color: #8dffb8; border-top: 1px solid rgba(150,190,255,.3); padding-top: 6px; letter-spacing: 1px; }
+  .stageCard .sc-rec .rank-S { color: #ffe27a; } .rank-A { color: #8dffb8; } .rank-B { color: #8fd8ff; } .rank-C { color: #cfcfcf; }
+
+  /* options */
+  #optRows { display: flex; flex-direction: column; gap: 6px; min-width: 520px; }
+  .optRow {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 18px; border-radius: 6px; cursor: pointer;
+    background: rgba(8,16,72,.5);
+  }
+  .optRow:hover, .optRow.focused { background: rgba(40,70,190,.6); box-shadow: 0 0 12px rgba(120,200,255,.5); }
+  .optRow .ol { font-size: 14.5px; font-weight: bold; letter-spacing: 1px; color: #dcecff; }
+  .optRow .ov { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: bold; min-width: 170px; justify-content: flex-end; }
+  .optRow .ov .val { min-width: 88px; text-align: center; color: #ffe9a0; font-variant-numeric: tabular-nums; }
+  .arrowBtn {
+    cursor: pointer; border: none; color: #9fd8ff; background: rgba(20,40,140,.8);
+    width: 26px; height: 26px; border-radius: 4px; font-size: 15px; font-weight: bold;
+    font-family: inherit;
+  }
+  .arrowBtn:hover { background: rgba(70,110,230,.9); color: #fff; }
+
+  /* result */
+  .result-main { font-size: 50px; font-weight: bold; letter-spacing: 10px; text-shadow: 3px 3px 0 #000, 0 0 30px currentColor; }
+  .win { color: #8dffb8; } .lose { color: #ff6a58; }
+  #rankBox { display: flex; align-items: center; gap: 26px; }
+  #rankLetter { font-size: 110px; font-weight: bold; line-height: 1; text-shadow: 4px 4px 0 #000, 0 0 44px currentColor; }
+  #resultDetail { font-size: 15.5px; color: #dcecff; letter-spacing: 2px; text-align: left; line-height: 2.1; text-shadow: 2px 2px 0 #000; }
+  #newRecord { color: #ffe27a; font-weight: bold; letter-spacing: 3px; animation: blink 1.1s steps(2) infinite; min-height: 22px; font-size: 15px; }
+
+  /* howto */
+  .keytable { border-collapse: collapse; font-size: 14px; }
+  .keytable td { padding: 5px 18px; border-bottom: 1px solid rgba(150,190,255,.25); }
+  .keytable td:first-child { color: #ffe9a0; font-weight: bold; letter-spacing: 1px; text-align: right; }
+  .keytable th { padding: 8px 18px 4px; color: #9fd8ff; font-size: 13px; letter-spacing: 3px; }
+
+  #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #9fd8ff; font-size: 15px; letter-spacing: 4px; background: #010914; z-index: 50; transition: opacity .5s; }
+  #loading.hidden { opacity: 0; pointer-events: none; }
+  #verTag { position: absolute; bottom: 10px; left: 12px; font-size: 11px; color: rgba(140,180,220,.6); letter-spacing: 1px; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<!-- ============================ HUD ============================ -->
+<div id="hud">
+  <div id="vig"></div>
+  <div id="dmg"></div>
+  <svg id="cross" viewBox="0 0 46 46">
+    <g stroke="#8fe8ff" stroke-width="2" fill="none" opacity="0.95">
+      <circle cx="23" cy="23" r="14"/>
+      <line x1="23" y1="1"  x2="23" y2="12"/>
+      <line x1="23" y1="34" x2="23" y2="45"/>
+      <line x1="1"  y1="23" x2="12" y2="23"/>
+      <line x1="34" y1="23" x2="45" y2="23"/>
+    </g>
+    <circle cx="23" cy="23" r="2" fill="#8fe8ff"/>
+  </svg>
+  <div id="lock">
+    <div class="c c1"></div><div class="c c2"></div><div class="c c3"></div><div class="c c4"></div>
+    <div class="tag">LOCK ON</div>
+  </div>
+  <div id="status" class="ff7box">
+    <div class="row"><span class="lbl">耐久度</span><span class="bar"><div id="hpFill"></div></span><span class="val" id="hpVal">100</span></div>
+    <div class="row"><span class="lbl">深度</span><span class="val" id="depth">0 m</span></div>
+    <div class="row"><span class="lbl">速度</span><span class="val" id="speed">0 kt</span></div>
+    <div class="row"><span class="lbl">魚雷</span><span class="val" id="torp">READY</span></div>
+  </div>
+  <div id="timerBox" class="ff7box">
+    <div class="lbl">残り時間</div>
+    <div id="timer">10:00</div>
+  </div>
+  <div id="enemyBox" class="ff7box">
+    <div class="lbl">敵艦</div>
+    <div class="val" id="enemyCount">-</div>
+    <div id="flagStatus">目標: 赤い潜水艦</div>
+  </div>
+  <div id="sonarBox" class="ff7box"><canvas id="sonar" width="170" height="170"></canvas></div>
+  <div id="stageToast"><div class="t1">MISSION</div><div class="t2" id="stageToastName"></div></div>
+  <div id="msg"></div>
+  <div id="hint" class="ff7box"><b>W/RT</b> 加速&nbsp; <b>S/LT</b> 減速&nbsp; <b>←→/スティック</b> 旋回&nbsp; <b>↑↓</b> 潜行/浮上&nbsp; <b>SPACE/Ⓐ</b> 魚雷&nbsp; <b>ESC/≡</b> ポーズ</div>
+</div>
+<div id="fps"></div>
+
+<!-- ============================ TITLE ============================ -->
+<div id="titleScreen" class="screen">
+  <div class="title-main">潜水艦作戦</div>
+  <div class="title-sub">— SUBMARINE —</div>
+  <div class="menu-col" id="titleMenu">
+    <button class="ff7btn fbtn" id="btnSortie">出　撃</button>
+    <button class="ff7btn fbtn" id="btnOptions">オプション</button>
+    <button class="ff7btn fbtn" id="btnHowto">操作方法</button>
+    <button class="ff7btn fbtn" id="btnQuit" style="display:none">ゲーム終了</button>
+  </div>
+  <div id="padStatus"></div>
+  <div id="verTag">SUBMARINE v1.0.0</div>
+</div>
+
+<!-- ============================ STAGE SELECT ============================ -->
+<div id="stageScreen" class="screen hidden">
+  <div class="title-sub" style="font-size:22px; letter-spacing:8px; margin:0">作戦海域を選択</div>
+  <div id="stageCards"></div>
+  <button class="ff7btn small fbtn" id="btnStageBack">戻る</button>
+</div>
+
+<!-- ============================ OPTIONS ============================ -->
+<div id="optionsScreen" class="screen hidden">
+  <div class="title-sub" style="font-size:22px; letter-spacing:8px; margin:0">オプション</div>
+  <div class="panel ff7box" style="max-width:640px">
+    <div id="optRows"></div>
+  </div>
+  <div style="display:flex; gap:16px">
+    <button class="ff7btn small fbtn" id="btnOptReset">初期設定に戻す</button>
+    <button class="ff7btn small fbtn" id="btnOptBack">戻る</button>
+  </div>
+</div>
+
+<!-- ============================ HOWTO ============================ -->
+<div id="howtoScreen" class="screen hidden">
+  <div class="title-sub" style="font-size:22px; letter-spacing:8px; margin:0">操作方法</div>
+  <div class="panel ff7box">
+    <table class="keytable">
+      <tr><th></th><th>キーボード / マウス</th><th>ゲームパッド</th></tr>
+      <tr><td>加速 / 減速</td><td>W / S</td><td>RT / LT</td></tr>
+      <tr><td>旋回</td><td>← → (A/D) / マウス左右</td><td>左スティック左右</td></tr>
+      <tr><td>潜行 / 浮上</td><td>↑ / ↓ / マウス上下</td><td>左スティック上下</td></tr>
+      <tr><td>魚雷発射</td><td>SPACE / 左クリック</td><td>Ⓐ / Ⓧ</td></tr>
+      <tr><td>ポーズ</td><td>ESC / P</td><td>MENU (≡)</td></tr>
+      <tr><td>マウス照準</td><td>ゲーム画面をクリックでON</td><td>-</td></tr>
+    </table>
+    <p style="margin-top:14px">正面の敵に自動でロックオンし、魚雷が追尾する。<br>
+    制限時間内に<b>赤い旗艦</b>を撃沈すれば作戦完了だ。</p>
+  </div>
+  <button class="ff7btn small fbtn" id="btnHowtoBack">戻る</button>
+</div>
+
+<!-- ============================ PAUSE ============================ -->
+<div id="pauseScreen" class="screen hidden">
+  <div class="title-sub" style="font-size:26px; letter-spacing:10px; margin:0">PAUSE</div>
+  <div class="menu-col">
+    <button class="ff7btn fbtn" id="btnResume">再　開</button>
+    <button class="ff7btn fbtn" id="btnRetry">リトライ</button>
+    <button class="ff7btn fbtn" id="btnPauseOptions">オプション</button>
+    <button class="ff7btn fbtn" id="btnPauseTitle">タイトルへ</button>
+  </div>
+</div>
+
+<!-- ============================ RESULT ============================ -->
+<div id="resultScreen" class="screen hidden">
+  <div class="result-main" id="resultMain"></div>
+  <div id="rankBox">
+    <div id="rankLetter"></div>
+    <div id="resultDetail"></div>
+  </div>
+  <div id="newRecord"></div>
+  <div class="menu-col" style="flex-direction:row; gap:16px">
+    <button class="ff7btn small fbtn" id="btnResRetry">再挑戦</button>
+    <button class="ff7btn small fbtn" id="btnResNext" style="display:none">次のステージ</button>
+    <button class="ff7btn small fbtn" id="btnResStages">ステージ選択</button>
+    <button class="ff7btn small fbtn" id="btnResTitle">タイトルへ</button>
+  </div>
+</div>
+
+<div id="loading">NOW LOADING...</div>
+
+<script type="importmap">{ "imports": { "three": "./three.module.js" } }</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

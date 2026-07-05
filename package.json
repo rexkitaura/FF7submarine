@@ -1,0 +1,37 @@
+{
+  "name": "submarine-operation",
+  "productName": "SUBMARINE - 潜水艦作戦",
+  "version": "1.0.0",
+  "description": "FF7-inspired submarine battle game (browser + Windows EXE)",
+  "main": "electron/main.cjs",
+  "author": "rex",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "serve": "http-server -p 8641 -c-1 .",
+    "dist": "electron-builder --win",
+    "dist:dir": "electron-builder --win --dir"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "jp.rex.submarine",
+    "productName": "SUBMARINE",
+    "directories": { "output": "dist" },
+    "files": [
+      "index.html",
+      "three.module.js",
+      "src/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "target": [
+        { "target": "portable", "arch": ["x64"] },
+        { "target": "zip", "arch": ["x64"] }
+      ]
+    },
+    "portable": { "artifactName": "SUBMARINE-${version}-portable.exe" }
+  }
+}
